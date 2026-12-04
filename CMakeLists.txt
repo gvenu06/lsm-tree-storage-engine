@@ -1,0 +1,35 @@
+cmake_minimum_required(VERSION 3.20)
+project(lsm_tree_storage_engine CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+set(CMAKE_CXX_FLAGS_RELEASE "-O2 -DNDEBUG")
+
+include(FetchContent)
+FetchContent_Declare(googletest GIT_REPOSITORY https://github.com/google/googletest.git GIT_TAG v1.15.2)
+FetchContent_MakeAvailable(googletest)
+
+add_library(lsm src/db.cpp src/sstable.cpp src/wal.cpp)
+target_include_directories(lsm PUBLIC include)
+
+add_executable(lsm_bench bench/bench_lsm.cpp)
+target_link_libraries(lsm_bench PRIVATE lsm)
+
+option(LSM_ROCKSDB_COMPARE "Build the RocksDB comparison benchmark" OFF)
+if(LSM_ROCKSDB_COMPARE)
+  find_path(ROCKSDB_INCLUDE rocksdb/db.h HINTS ${ROCKSDB_ROOT}/include)
+  find_library(ROCKSDB_LIB rocksdb HINTS ${ROCKSDB_ROOT}/build ${ROCKSDB_ROOT}/lib)
+  find_package(Threads REQUIRED)
+  add_executable(rocksdb_compare bench/rocksdb_compare.cpp)
+  target_include_directories(rocksdb_compare PRIVATE ${ROCKSDB_INCLUDE})
+  target_link_libraries(rocksdb_compare PRIVATE lsm ${ROCKSDB_LIB} Threads::Threads dl)
+endif()
+
+enable_testing()
+add_executable(lsm_tests tests/test_lsm.cpp)
+target_link_libraries(lsm_tests PRIVATE lsm GTest::gtest_main)
+include(GoogleTest)
+gtest_discover_tests(lsm_tests)
